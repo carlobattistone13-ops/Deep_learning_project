@@ -1,0 +1,7 @@
+torch
+torchvision
+matplotlib
+tqdm
+pyarrow
+pillow
+jupyter

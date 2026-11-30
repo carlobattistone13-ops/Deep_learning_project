@@ -1,0 +1,584 @@
+%% Deep Learning 2026-27 course project: report template.
+%%
+%% Rules:
+%%  - At most 8 pages, or 10 pages if you attempt Part 4 (bonus), from the title to the end of
+%%    your last answer. References and appendices do not count.
+%%  - Do not change the font size, the margins, or the line spacing.
+%%  - Answer the questions in order, using their numbers (e.g., "Q2.3").
+%%  - Keep the contribution paragraph and the completed checklist.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[round]{natbib}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{amsmath} % Required for align* environment
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=MidnightBlue, citecolor=MidnightBlue, urlcolor=MidnightBlue}
+
+\title{Deep Learning 2026-27: Course Project Report \\ \large Group 29}
+\author{
+  Carlo Battistone (ist1120571) \and
+  Hana Firer (ist1121062) \and
+  Jose Maria Zuzarte Reis Claver (ist1120278)
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\paragraph{Contributions.}
+State clearly what each group member contributed (derivations, code, experiments, and writing).
+
+\section*{Part 1: Theoretical Questions}
+
+\paragraph{Q1.1.}
+\subsection{a)}
+
+The convolution is linear in $x$, so $\operatorname{conv}(x) = Wx$ for a circulant, banded matrix $W$ with only $k = 2r+1$ free parameters, against $n^2$ for a dense layer.
+
+\paragraph{Example ($n=5$, $k=3$, $r=1$).}
+Let $x = (x_0,\dots,x_4)$ and $w = (w_{-1}, w_0, w_1)$. From Eq.~(1), with indices taken mod $5$:
+\begin{align*}
+y_0 &= w_{-1}x_4 + w_0x_0 + w_1x_1, &
+y_1 &= w_{-1}x_0 + w_0x_1 + w_1x_2, \\
+y_2 &= w_{-1}x_1 + w_0x_2 + w_1x_3, &
+y_3 &= w_{-1}x_2 + w_0x_3 + w_1x_4, \\
+y_4 &= w_{-1}x_3 + w_0x_4 + w_1x_0 .
+\end{align*}
+Collecting the coefficients of each $x_m$ in row $i$ gives $y = Wx$ with
+\[
+W = \begin{bmatrix}
+w_0 & w_1 & 0 & 0 & w_{-1} \\
+w_{-1} & w_0 & w_1 & 0 & 0 \\
+0 & w_{-1} & w_0 & w_1 & 0 \\
+0 & 0 & w_{-1} & w_0 & w_1 \\
+w_1 & 0 & 0 & w_{-1} & w_0
+\end{bmatrix}.
+\]
+
+\paragraph{General case.}
+Substituting $m = (i+j) \bmod n$ in Eq.~(1), $y_i = \sum_m W_{i,m} x_m$ with
+\[
+W_{i,m} =
+\begin{cases}
+w_j & \text{if } (m-i) \bmod n = j \bmod n \text{ for some } j \in \{-r,\dots,r\}, \\
+0 & \text{otherwise.}
+\end{cases}
+\]
+Since $k \le n$, the residues $j \bmod n$ for $j=-r,\dots,r$ are all distinct, so each entry is well defined.
+
+\paragraph{Structure of $W$.}
+\begin{itemize}
+  \item $W_{i,m}$ depends only on $(m-i) \bmod n$, so $W$ is \textbf{circulant}: each row is the previous row shifted cyclically one position to the right.
+  \item Each row has at most $k$ non-zero entries: $w_0$ on the main diagonal, $w_1,\dots,w_r$ on the $r$ diagonals above it and $w_{-1},\dots,w_{-r}$ on the $r$ diagonals below it (a banded matrix).
+  \item Because of circular padding, the band wraps around into the top-right and bottom-left corners.
+  \item The same $k$ weights are reused in every row (weight sharing).
+\end{itemize}
+
+\paragraph{Parameter count.}
+A dense layer $y = Ax$ with arbitrary $A \in \mathbb{R}^{n\times n}$ has $n \cdot n = n^2$ free parameters (no bias in this formulation). The convolution has only $k = 2r+1$ free parameters, the kernel size, independent of $n$ (plus one bias if a bias term is added).
+
+\subsection{b)}
+
+Shifting the input shifts the convolution output by the same amount; ReLU preserves this, global average pooling removes the shift entirely, and a dense layer has this property exactly when its matrix is circulant.
+
+\paragraph{Convolution is translation equivariant.}
+Recall that $(Sx)_i = x_{(i-1) \bmod n}$. Then
+\begin{align*}
+\operatorname{conv}(Sx)_i
+&= \sum_{j=-r}^{r} w_j\,(Sx)_{(i+j) \bmod n}
+ = \sum_{j=-r}^{r} w_j\, x_{(i+j-1) \bmod n} \\
+&= \operatorname{conv}(x)_{(i-1) \bmod n}
+ = \big(S\operatorname{conv}(x)\big)_i .
+\end{align*}
+Hence $\operatorname{conv}(Sx) = S\operatorname{conv}(x)$. Intuitively, the filter looks for the same pattern at every position: the output moves with the input, but the way the pattern is recognised stays the same.
+
+\paragraph{Equivariance survives ReLU.}
+$\operatorname{relu}(z) = \max(0,z)$ acts on each element separately, so it commutes with any permutation of the entries, in particular with $S$: $\operatorname{relu}(Sz) = S\operatorname{relu}(z)$. With $z = \operatorname{conv}(x)$:
+\[
+\operatorname{relu}(\operatorname{conv}(Sx)) = \operatorname{relu}(S\operatorname{conv}(x)) = S\,\operatorname{relu}(\operatorname{conv}(x)).
+\]
+
+\paragraph{Global average pooling is translation invariant.}
+Let $z = \operatorname{relu}(\operatorname{conv}(x))$, so $g(x) = \frac{1}{n}\sum_i z_i$. By the previous step, $\operatorname{relu}(\operatorname{conv}(Sx)) = Sz$, and $S$ only reorders the entries of $z$, so the sum is unchanged:
+\[
+g(Sx) = \frac{1}{n}\sum_{i=0}^{n-1} (Sz)_i
+      = \frac{1}{n}\sum_{i=0}^{n-1} z_{(i-1) \bmod n}
+      = \frac{1}{n}\sum_{i=0}^{n-1} z_i = g(x).
+\]
+Shifting the input moves the feature map, but the values stay the same and only their order changes, so their average does not change.
+
+\paragraph{A dense layer is equivariant if and only if $A$ is circulant.}
+Since $ASx = SAx$ must hold for all $x$, it is equivalent to the matrix identity $AS = SA$. $S$ is a permutation matrix with $S_{l,m} = 1$ exactly when $l = (m+1) \bmod n$. Computing both products entrywise (indices mod $n$):
+\[
+(AS)_{i,m} = \sum_l A_{i,l} S_{l,m} = A_{i,\,(m+1) \bmod n},
+\qquad
+(SA)_{i,m} = A_{(i-1) \bmod n,\, m}.
+\]
+So $AS = SA$ holds if and only if, for all $i$ and $m$,
+\[
+A_{i,\,m+1} = A_{i-1,\,m}
+\quad\Longleftrightarrow\quad
+A_{i+1,\,m+1} = A_{i,\,m}
+\qquad (\text{indices mod } n).
+\]
+\begin{itemize}
+  \item ($\Rightarrow$) Applying this repeatedly, every entry equals the entries obtained by moving along its (wrapped) diagonal, so $A_{i,m}$ depends only on $(m-i) \bmod n$: $A$ is circulant.
+  \item ($\Leftarrow$) If $A$ is circulant, $A_{i,m} = a_{(m-i) \bmod n}$ for some vector $a$. Then $A_{i+1,m+1} = a_{(m-i) \bmod n} = A_{i,m}$, so $AS = SA$ and $ASx = SAx$ for all $x$.
+\end{itemize}
+The convolution of part (a) is the special case where $A = W$ is circulant and banded, which gives a second proof of $\operatorname{conv}(Sx) = S\operatorname{conv}(x)$.
+ For example, take $n=3$, so that
+\[
+S = \begin{pmatrix} 0 & 0 & 1 \\ 1 & 0 & 0 \\ 0 & 1 & 0 \end{pmatrix},
+\qquad
+A = \begin{pmatrix} a & b & c \\ d & e & f \\ g & h & i \end{pmatrix}.
+\]
+Multiplying by $S$ on the right cyclically shifts the columns of $A$, and multiplying by $S$ on the left cyclically shifts its rows:
+\[
+AS = \begin{pmatrix} b & c & a \\ e & f & d \\ h & i & g \end{pmatrix},
+\qquad
+SA = \begin{pmatrix} g & h & i \\ a & b & c \\ d & e & f \end{pmatrix}.
+\]
+Setting $AS = SA$ entry by entry gives
+\[
+a = e = i, \qquad b = f = g, \qquad c = d = h,
+\]
+so
+\[
+A = \begin{pmatrix} a & b & c \\ c & a & b \\ b & c & a \end{pmatrix}.
+\]
+Each row is the previous row shifted cyclically one position to the right, so $A$ must be circulant. Conversely, every circulant $A$ satisfies $AS = SA$. In general, $AS = SA$ means $A_{i+1,m+1} = A_{i,m}$ (indices mod $n$): $A$ is constant along every wrapped diagonal, which is exactly the circulant structure.
+\subsection{c)}
+The dense layer needs $805{,}371{,}904$ parameters and the convolution only $448$, about $1.8$ million times fewer.
+The input has $64 \cdot 64 \cdot 3 = 12{,}288$ values and the required output is a $64\times64\times16$ feature map with $65{,}536$ values.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrr}
+\hline
+Layer & Weights & Biases & Total \\
+\hline
+(i) Dense & $12{,}288 \cdot 65{,}536 = 805{,}306{,}368$ & $65{,}536$ & $\mathbf{805{,}371{,}904}$ \\
+(ii) Conv $3\times3$, 16 ch. & $3\cdot3\cdot3\cdot16 = 432$ & $16$ & $\mathbf{448}$ \\
+\hline
+\end{tabular}
+\caption{Parameter counts for Q1.1(c).}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Dense layer:} every one of the $12{,}288$ inputs is connected to every one of the $65{,}536$ outputs, and each output has its own bias.
+  \item \textbf{Convolution:} each of the $16$ filters spans all $3$ input channels, so it has $3\cdot3\cdot3 = 27$ weights; $16$ filters give $432$ weights, plus one bias per filter. Padding 1 keeps the $64\times64$ spatial size and does not change the count.
+\end{itemize}
+Ratio: $805{,}371{,}904 / 448 \approx 1.8\times10^6$.
+
+\paragraph{What the convolution gains.}
+\begin{itemize}
+  \item A far smaller number of parameters, and therefore a lower risk of overfitting on a small dataset ($6{,}500$ training images).
+  \item Locality: it learns local patterns such as edges, textures and simple shapes.
+  \item Weight sharing: the same filters are applied across the whole image, so a pattern learned at one location is recognised at every other.
+  \item Translation equivariance (part (b)), which makes it more robust to objects appearing at different positions.
+\end{itemize}
+
+\paragraph{What it gives up.}
+\begin{itemize}
+  \item It cannot learn independent weights for every location; a dense layer can represent any linear map, the convolution only circulant-like ones.
+  \item It assumes that local patterns are what matters, so a single layer cannot directly relate distant pixels (this needs depth or pooling).
+  \item It assumes that the same pattern is useful everywhere in the image.
+\end{itemize}
+
+\paragraph{Expected effect in Question 2.5.}
+An MLP treats the image as a flat vector with no built-in notion that neighbouring pixels are related, while a CNN assumes local, position-independent patterns. We therefore expect the CNN to:
+\begin{itemize}
+  \item reach a higher accuracy with a comparable or smaller number of parameters, because it exploits the spatial structure of images;
+  \item be more robust to small shifts of the test images;
+  \item lose most of its advantage under a fixed random permutation of the pixels, because that destroys the spatial neighbourhoods convolutions rely on, whereas the MLP is unaffected by a fixed permutation (it has no notion of pixel order to begin with).
+\end{itemize}
+
+\paragraph{Q1.2.}
+Each step contributes the Jacobian $\operatorname{diag}(1 - h_t \odot h_t)\,W$, and the Jacobian from $h_k$ to $h_T$ is the product of these matrices for $t = k+1,\dots,T$.
+
+The RNN reads the sequence step by step. The hidden state $h_t$ is its memory: it is computed from the previous state $h_{t-1}$ and the new input $x_t$,
+\[
+h_t = \tanh(a_t), \qquad a_t = W h_{t-1} + U x_t + b .
+\]
+Since the loss depends on $h_k$ only through the later states $h_k \to h_{k+1} \to \dots \to h_T$, the chain rule gives
+$\frac{\partial L}{\partial h_k} = \frac{\partial L}{\partial h_T}\,\frac{\partial h_T}{\partial h_k}$.
+
+\paragraph{One step.}
+By the chain rule through the pre-activation,
+\[
+\frac{\partial h_t}{\partial h_{t-1}} = \frac{\partial h_t}{\partial a_t}\,\frac{\partial a_t}{\partial h_{t-1}} .
+\]
+\begin{itemize}
+  \item $\tanh$ is applied elementwise and $\frac{d}{dz}\tanh(z) = 1 - \tanh^2(z)$. Component $i$ of $h_t$ depends only on component $i$ of $a_t$, so the Jacobian is diagonal:
+  \[
+  \frac{\partial h_t}{\partial a_t} = \operatorname{diag}\big(1 - \tanh^2(a_t)\big) = \operatorname{diag}(1 - h_t \odot h_t),
+  \]
+  where $\odot$ is elementwise multiplication.
+  \item $a_t$ is linear in $h_{t-1}$, and $U x_t + b$ does not depend on $h_{t-1}$, so $\frac{\partial a_t}{\partial h_{t-1}} = W$.
+\end{itemize}
+Therefore
+\[
+J_t := \frac{\partial h_t}{\partial h_{t-1}} = \operatorname{diag}(1 - h_t \odot h_t)\, W .
+\]
+
+\paragraph{From $h_k$ to $h_T$.}
+Applying the chain rule over all intermediate steps (for example, $\frac{\partial h_3}{\partial h_1} = \frac{\partial h_3}{\partial h_2}\frac{\partial h_2}{\partial h_1}$), the Jacobian is the product of the one-step Jacobians from step $k+1$ to $T$:
+\[
+\frac{\partial h_T}{\partial h_k} = J_T\, J_{T-1} \cdots J_{k+1}
+= \prod_{t=k+1}^{T} \operatorname{diag}(1 - h_t \odot h_t)\, W ,
+\]
+with the factors ordered from $t = T$ on the left to $t = k+1$ on the right.
+
+\subsection{b)}
+The Jacobian norm is bounded by $\sigma_{\max}(W)^{T-k}$, so it vanishes exponentially when $\sigma_{\max}(W) < 1$, and in the linear symmetric case it explodes exponentially when an eigenvalue has $|\lambda| > 1$.
+
+\paragraph{The bound.}
+Write $J_t = D_t W$ with $D_t = \operatorname{diag}(1 - h_t \odot h_t)$. We use two facts:
+\begin{itemize}
+  \item The spectral norm is submultiplicative: $\|AB\|_2 \le \|A\|_2\,\|B\|_2$.
+  \item The spectral norm of a diagonal matrix is the largest absolute value on its diagonal. Since $\tanh$ takes values in $(-1,1)$, every entry satisfies $0 < 1 - h_{t,i}^2 \le 1$, so $\|D_t\|_2 \le 1$.
+\end{itemize}
+Hence, using $\|W\|_2 = \sigma_{\max}(W)$,
+\[
+\|J_t\|_2 \le \|D_t\|_2\,\|W\|_2 \le 1\cdot\|W\|_2 = \sigma_{\max}(W),
+\]
+and applying submultiplicativity to the product of the $T-k$ factors from part (a):
+\[
+\left\| \frac{\partial h_T}{\partial h_k} \right\|_2
+\le \prod_{t=k+1}^{T} \|J_t\|_2
+\le \sigma_{\max}(W)^{\,T-k}.
+\]
+
+\paragraph{When $\sigma_{\max}(W) < 1$.}
+The bound decays exponentially in the number of steps $T-k$. The gradient signal from step $T$ that reaches step $k$ becomes vanishingly small, so the network cannot learn dependencies between distant time steps. This is the \textbf{vanishing gradient} problem.
+
+\paragraph{Linear case with a symmetric $W$.}
+Drop the nonlinearity and the inputs, so $h_t = W h_{t-1}$. Then $\frac{\partial h_t}{\partial h_{t-1}} = W$ and
+\[
+\frac{\partial h_T}{\partial h_k} = W^{\,T-k}.
+\]
+A symmetric $W$ has an eigendecomposition $W = Q\Lambda Q^\top$ with $Q$ orthogonal and real eigenvalues $\lambda_i$, so $W^{T-k} = Q\Lambda^{T-k}Q^\top$. Its singular values are the absolute values of its eigenvalues, so
+\[
+\left\| W^{\,T-k} \right\|_2 = \max_i |\lambda_i|^{\,T-k} \ge |\lambda|^{\,T-k}.
+\]
+Since $|\lambda| > 1$, this grows exponentially with $T-k$. Equivalently, for the eigenvector $v$ of $\lambda$, $W^{T-k}v = \lambda^{T-k}v$. The gradient becomes larger and larger: this is the \textbf{exploding gradient} problem.
+
+\paragraph{Why clipping helps only against exploding gradients.}
+Gradient norm clipping rescales the gradient $g$ whenever its norm exceeds a threshold $\tau$:
+\[
+g \leftarrow
+\begin{cases}
+\tau\,\dfrac{g}{\|g\|} & \text{if } \|g\| > \tau, \\[1ex]
+g & \text{otherwise.}
+\end{cases}
+\]
+\begin{itemize}
+  \item Against exploding gradients it works: the direction is kept, but the update can no longer be huge, so training stays stable.
+  \item Against vanishing gradients it does nothing: if the gradient is already small, clipping leaves it unchanged. Moreover, the problem is not the overall size of the gradient but that the contributions from distant steps are exponentially small compared with those from recent steps; rescaling the whole gradient cannot recover that lost long-range information.
+\end{itemize}
+
+\section*{Part 2: Image Classification with MLPs and CNNs}
+
+\paragraph{Q2.1.}
+\textbf{Setup (all of Part~2).}
+We use the provided skeleton code without modifications.
+Pixels are scaled to $[0,1]$ and standardized per channel, $x' = (x/255-\mu_c)/\sigma_c$, with statistics computed on the training set only (\texttt{channel\_stats}) and applied to all splits.
+We use batch size 64, and only the training loader is shuffled; there is no data augmentation.
+Models output logits and are trained with \texttt{F.cross\_entropy} (the softmax is inside the loss).
+We use the provided \texttt{train()} loop, whose \texttt{val\_score\_fn} returns the validation accuracy; inside it we also log the validation loss and the eval-mode training loss and accuracy, since \texttt{train()} only records the score.
+At the end of training, the parameters of the epoch with the best validation accuracy are restored.
+Results are mean $\pm$ sample standard deviation over seeds 0, 1 and 2.
+The seed is set before each model is built, so it fixes the initialization, the shuffling order and the dropout masks.
+All runs are on CPU.
+
+\textbf{Data.}
+The dataset has 6{,}500 training, 1{,}000 validation and 1{,}000 test images.
+The classes are exactly balanced (650/100/100 images per class), so chance accuracy is 10\%.
+The training-set channel statistics, on the $[0,1]$ scale, are $\mu = (0.4634,\,0.4530,\,0.4173)$ and $\sigma = (0.2585,\,0.2571,\,0.2713)$ for (R,G,B).
+After normalization, each channel of the training images has mean 0 and standard deviation 1.
+
+\textbf{Model and training.}
+The linear classifier is \texttt{Flatten} followed by \texttt{Linear(12288, 10)}, i.e.\ $z = Wx + b$ with $W\in\mathbb{R}^{10\times 12288}$ (multinomial logistic regression, 122{,}890 parameters).
+We train it with plain mini-batch SGD (no momentum, no weight decay) for a fixed budget of 50 epochs, without early stopping, and restore the best validation epoch.
+The learning rate was selected on the validation set (Table~\ref{tab:q21-lr}).
+Our first grid was $\{10^{-3},10^{-2},10^{-1}\}$; because its best value was the smallest one, we extended the grid downwards so that the optimum lies inside the searched range.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Learning rate & Best val.\ acc.\ (\%) & Best epoch \\
+\midrule
+$10^{-4}$ & $31.67 \pm 0.55$ & $36.0 \pm 13.1$ \\
+$\mathbf{3\cdot10^{-4}}$ & $\mathbf{32.20 \pm 0.50}$ & $24.0 \pm 8.7$ \\
+$10^{-3}$ & $31.57 \pm 0.75$ & $8.0 \pm 1.7$ \\
+$10^{-2}$ & $25.97 \pm 0.49$ & $8.3 \pm 4.5$ \\
+$10^{-1}$ & $23.80 \pm 0.56$ & $8.0 \pm 3.6$ \\
+\bottomrule
+\end{tabular}
+\caption{Q2.1: learning-rate selection for the linear model (validation set, seeds 0--2, 50 epochs each).}
+\label{tab:q21-lr}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/q21_linear_curves.png}
+\caption{Q2.1: linear model with lr $3\cdot10^{-4}$. Left: training loss (solid) and validation loss (dashed) per epoch. Right: validation accuracy per epoch. One colour per seed; stars mark the restored best epochs (30, 14 and 28 for seeds 0, 1 and 2).}
+\label{fig:q21}
+\end{figure}
+
+\textbf{Result.}
+With lr $=3\cdot10^{-4}$, the test accuracy of the best-validation checkpoint is $\mathbf{26.83 \pm 0.83\%}$ (27.1, 27.5 and 25.9\% for seeds 0, 1 and 2).
+At the restored epoch, the training accuracy is $42.14\pm3.49\%$ and the validation accuracy is $32.20\pm0.50\%$.
+
+\textbf{Discussion.}
+\begin{itemize}
+  \item \textbf{Learning rates.} The rates $10^{-4}$, $3\cdot10^{-4}$ and $10^{-3}$ are statistically tied: their means differ by less than about one standard deviation across seeds. The rates $10^{-2}$ and $10^{-1}$ are clearly worse, by 6 and 8 points. With lr $10^{-2}$, the first-epoch training loss (3.36) is even above $\ln 10\approx 2.30$, the loss of a uniform prediction, so SGD overshoots. Smaller rates reach their best epoch later: about 8 epochs at $10^{-3}$, 24 at $3\cdot10^{-4}$ and 36 at $10^{-4}$.
+  \item \textbf{Learning curves (Fig.~\ref{fig:q21}).} The training loss decreases steadily over all 50 epochs, from about 2.2 to 1.59. The validation loss stops improving after about 15 epochs (at about 1.96) and then rises slowly. The validation accuracy reaches about 30\% within 5 epochs and then fluctuates between about 28\% and 33\%. This is mild overfitting: the model keeps fitting the training set without generalizing better. Restoring the best validation epoch therefore acts as early stopping. With lr $10^{-2}$ the effect is much stronger: the training loss falls from 3.36 to 0.44, while the validation accuracy peaks at epoch 4 (26.2\%) and then stays between 18\% and 25\%.
+  \item \textbf{Validation vs.\ test.} The validation accuracy (32.2\%) is about 5 points above the test accuracy (26.8\%). The validation number is a maximum over 50 noisy epochs (the validation accuracy moves by 2--3 points from epoch to epoch) and over five learning rates, so it is optimistically biased. The test set was never used for any choice, so the test accuracy is the unbiased estimate.
+  \item \textbf{Per class.} The mean per-class test accuracies over seeds are: airplane 58.3, bus 28.3, cat 27.7, dog 8.7, elephant 25.7, giraffe 29.3, horse 11.3, motorcycle 28.3, train 29.3 and truck 21.3\%. Airplane is by far the easiest class, plausibly because of its uniform sky backgrounds, which a fixed pixel template can capture. Dog and horse are close to chance; they vary a lot in pose, colour and background, and resemble the other animal classes. A linear model on raw pixels learns one template per class at fixed pixel positions, which motivates the MLP (Q2.2) and the CNN (Q2.5).
+\end{itemize}
+
+\paragraph{Q2.2.}
+\textbf{Model.}
+The MLP is \texttt{Flatten} followed by $[\texttt{Linear}\to\text{activation}\to\texttt{Dropout}]\times\text{depth}$ and a final \texttt{Linear(width, 10)}; depth 0 recovers the linear model exactly.
+Almost all of the parameters are in the first layer ($12{,}288\times\text{width}$), so width is expensive and depth is cheap.
+For example, 3$\times$128 has 1.61M parameters, 2$\times$256 has 3.21M and 2$\times$512 has 6.56M.
+The training procedure is the one of Q2.1, plus early stopping (patience) and an optional learning-rate scheduler stepped once per epoch.
+One epoch of a 2$\times$256 MLP takes about 2\,s on CPU.
+
+\textbf{Search procedure.}
+A sanity run (1$\times$256, ReLU, no dropout, Adam with lr $10^{-4}$) reached 35.1\% validation accuracy at epoch 4, with 66.3\% training accuracy at that epoch, and stopped at epoch 14.
+The MLP therefore overfits strongly and quickly.
+We then tuned it with a greedy search on seed 0, changing one choice at a time and passing the selected value on to the next stage; the selection score was the best validation accuracy of the run.
+The starting point was 1$\times$256, ReLU, no dropout, Adam, no schedule, at most 50 epochs and patience 10.
+The stages were, in order: learning rate, optimizer (each SGD variant with its own learning rate), depth$\times$width, activation, dropout, schedule and patience.
+Since single-seed differences of about one point are within noise, we used a tie rule: if an option is within 0.5 points of the best one, we keep the simpler option (fewer parameters, no dropout, no schedule).
+Finally, we reran the three best configurations over all runs with seeds 0, 1 and 2 and selected the one with the best mean.
+The search took 35 runs (about 28\,min on CPU); Table~\ref{tab:q22-search} summarizes it and Table~\ref{tab:q22-all} in the appendix lists every run.
+Its main limitation is that a stage-wise search ignores interactions between choices.
+
+\begin{table}[ht]
+\centering
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcc}
+\toprule
+Stage & Options tried & Selected & Val.\ acc.\ range (\%) \\
+\midrule
+1 Learning rate & $10^{-6}, 3\!\cdot\!10^{-6}, 10^{-5}, 3\!\cdot\!10^{-5}, 10^{-4}, 3\!\cdot\!10^{-4}, 10^{-3}$ & $10^{-5}$ & 30.5 -- 36.6 \\
+2 Optimizer & Adam, AdamW, RMSprop, SGD, SGD+mom. & Adam & 30.1 -- 36.6 \\
+3 Depth $\times$ width & $\{1,2,3\}\times\{128,256,512\}$ & 3$\times$128$^\dagger$ & 35.3 -- 37.3 \\
+4 Activation & ReLU, Tanh, GELU & ReLU & 34.8 -- 36.8 \\
+5 Dropout & 0, 0.2, 0.5 & 0$^\dagger$ & 34.6 -- 36.9 \\
+6 Schedule & none, cosine, step ($\times0.5$/10 ep.) & none$^\dagger$ & 35.0 -- 37.0 \\
+7 Patience & 5, 10, 20 & 10 & 36.8 (all) \\
+\bottomrule
+\end{tabular}
+\caption{Q2.2: greedy search on seed 0 (best validation accuracy of each run). $^\dagger$Selected by the tie rule; the best runs were 2$\times$512 (37.3\%), dropout 0.2 (36.9\%) and cosine (37.0\%).}
+\label{tab:q22-search}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrcc}
+\toprule
+Configuration & Parameters & Val.\ acc.\ (\%) & Seeds 0 / 1 / 2 (\%) \\
+\midrule
+2$\times$512, no schedule & 6{,}559{,}754 & $36.97 \pm 0.76$ & 37.3 / 37.5 / 36.1 \\
+\textbf{2$\times$256, no schedule} & 3{,}214{,}346 & $\mathbf{37.33 \pm 0.23}$ & 37.2 / 37.2 / 37.6 \\
+3$\times$128, cosine & 1{,}607{,}306 & $35.63 \pm 1.58$ & 37.0 / 33.9 / 36.0 \\
+\bottomrule
+\end{tabular}
+\caption{Q2.2: the three best configurations of the search, rerun with three seeds (all: Adam lr $10^{-5}$, ReLU, no dropout, at most 50 epochs, patience 10).}
+\label{tab:q22-final}
+\end{table}
+
+\textbf{Selected configuration.}
+2 hidden layers of 256 units, ReLU, no dropout, Adam with lr $10^{-5}$, no schedule, at most 50 epochs, patience 10, batch size 64 (3{,}214{,}346 parameters).
+
+\textbf{What the search shows.}
+\begin{itemize}
+  \item \textbf{The learning rate matters most.} Going from lr $10^{-4}$ to $10^{-5}$ raised the validation accuracy from 35.1\% to 36.6\%. The optimum lies inside the grid: with $10^{-6}$ and $3\cdot10^{-6}$ the accuracy drops to 35.3--35.4\%, and $10^{-6}$ is still improving when it reaches the 50-epoch limit. Larger rates fit the training set much faster (90\% training accuracy at $3\cdot10^{-4}$) but generalize worse.
+  \item \textbf{Most other choices are within noise.} After stage~1, most options changed the validation accuracy by about one point or less, which is the size of the seed-to-seed noise. The clearly worse options were SGD with momentum at lr $10^{-2}$ ($-6.5$ points), and Tanh, GELU, dropout 0.5 and the step schedule (about $-2$ points each). With dropout 0.5 the run reaches the epoch limit with only 36.6\% training accuracy, so at this learning rate it underfits within the budget. Patience had no effect, because every run had its best epoch well before stopping.
+  \item \textbf{Single-seed comparisons are unreliable.} The configuration chosen by the greedy search on seed 0 (3$\times$128, cosine) was the worst of the three over three seeds ($35.63\pm1.58\%$). The three-seed rerun selected 2$\times$256, which has the best mean and the smallest variance, with half the parameters of 2$\times$512.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/q22_mlp_curves.png}
+\caption{Q2.2: selected MLP (2$\times$256, ReLU, Adam lr $10^{-5}$). Left: training (solid) and validation (dashed) loss, both computed in eval mode. Right: training and validation accuracy. Stars mark the restored best epochs (14, 18 and 26); each run stops 10 epochs later.}
+\label{fig:q22}
+\end{figure}
+
+\textbf{Learning curves.}
+The curves of the three seeds almost overlap (Fig.~\ref{fig:q22}).
+The training loss keeps decreasing (from about 2.1 to 1.15) and the training accuracy keeps rising, reaching about 70\% at epoch 36.
+The validation loss flattens at about 1.83 after about 15 epochs, and the validation accuracy plateaus at 36--37\% from about epoch 10.
+So the MLP overfits: after about 15 epochs, further training only improves the fit to the training set.
+At the restored epochs (14, 18 and 26), the training accuracy is $53.33\pm6.40\%$, against $37.33\pm0.23\%$ on validation.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrccc}
+\toprule
+Model & Parameters & Train acc.\ (\%) & Val.\ acc.\ (\%) & Test acc.\ (\%) \\
+\midrule
+Logistic regression & 122{,}890 & $42.14 \pm 3.49$ & $32.20 \pm 0.50$ & $26.83 \pm 0.83$ \\
+MLP 2$\times$256 & 3{,}214{,}346 & $53.33 \pm 6.40$ & $37.33 \pm 0.23$ & $\mathbf{29.13 \pm 1.07}$ \\
+\bottomrule
+\end{tabular}
+\caption{Q2.2: linear model vs.\ selected MLP (mean $\pm$ std over 3 seeds). Training accuracy is in eval mode at the restored epoch.}
+\label{tab:q22-compare}
+\end{table}
+
+\textbf{Test accuracy and comparison with the linear baseline.}
+The test accuracy of the selected MLP is $\mathbf{29.13\pm1.07\%}$ (29.7, 29.8 and 27.9\% for seeds 0, 1 and 2), against $26.83\pm0.83\%$ for the linear model (Table~\ref{tab:q22-compare}).
+The gain of 2.3 points is about twice the seed-to-seed standard deviation, and the per-seed results do not overlap: the worst MLP seed (27.9\%) beats the best linear seed (27.5\%).
+The improvement is therefore real but small, and it costs 26 times more parameters.
+The MLP also overfits more: its train--validation gap is 16 points, against 10 for the linear model.
+Its validation--test gap is larger too (8.2 vs.\ 5.4 points), as expected after selecting among 35 configurations instead of 5 learning rates.
+The fact that both models score much lower on test than on validation may also mean that the test split is somewhat harder.
+
+Per class, the MLP improves most on cat ($27.7\to43.0\%$), dog ($8.7\to21.0\%$) and motorcycle ($28.3\to37.0\%$), but gets worse on elephant ($25.7\to19.0\%$) and truck ($21.3\to15.3\%$).
+Airplane stays the easiest class (57.0\%) and horse the hardest (9.0\%).
+With 100 test images per class, only changes of several points are meaningful.
+The hidden layers let the MLP combine pixel templates non-linearly, but each first-layer unit is still tied to fixed pixel positions.
+Q2.4 tests this directly.
+
+\paragraph{Q2.3.} Your answer.
+
+\paragraph{Q2.4.} Your answer.
+
+\paragraph{Q2.5.} Your answer.
+
+
+\section*{Part 3: Image Captioning with an RNN Decoder}
+
+\paragraph{Q3.1.} Your answer.
+
+\paragraph{Q3.2.} Your answer.
+
+\paragraph{Q3.3.} Your answer.
+
+\paragraph{Q3.4.} Your answer.
+
+
+\section*{Part 4 (Bonus): Transformers and Pretrained Models}
+% Remove this section if you do not attempt Part 4 (the page limit is then 8 pages).
+
+\paragraph{Q4.1.} Your answer.
+
+\paragraph{Q4.2.} Your answer.
+
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\newpage
+\appendix
+
+
+\section*{Appendix: Collaboration and AI Use Declaration Checklist}
+
+\begin{enumerate}
+\item \textbf{Did you use AI tools (e.g., ChatGPT, Claude, Copilot)?}\\
+$\square$ No\\
+$\square$ Yes (specify which ones, and proceed below)
+
+\item \textbf{Which tool(s) did you use?}
+
+\item \textbf{How did you use AI? (check all that apply)}\\
+$\square$ Brainstorming ideas\\
+$\square$ Explaining concepts we did not understand\\
+$\square$ Helping with math derivations\\
+$\square$ Assisting with code\\
+$\square$ Debugging\\
+$\square$ Designing or analyzing experiments\\
+$\square$ Editing or improving our writing\\
+$\square$ Generating answers or content\\
+$\square$ Other: \rule{5cm}{0.4pt}
+
+\item \textbf{Which parts of the project were influenced by AI?} \emph{(Be specific: indicate question numbers and explain.)}
+
+\item \textbf{How did you verify or modify the AI-generated content?}\\
+$\square$ We checked facts with other sources\\
+$\square$ We rewrote it in our own words\\
+$\square$ We tested or validated the outputs (e.g., code, math)\\
+$\square$ We made no changes\\
+$\square$ Other: \rule{5cm}{0.4pt}
+
+\item \textbf{What did you learn from using (or not using) AI?}
+
+\item \textbf{Did you collaborate with students outside your group?} If so, indicate whom, on which questions, and how.
+
+\item \textbf{Does this submission reflect the understanding of every group member?}\\
+$\square$ Yes \qquad $\square$ Partially \qquad $\square$ Not really (please explain): \rule{4cm}{0.4pt}
+\end{enumerate}
+
+\section*{Appendix: Q2.2 full search results}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+Stage & Option & Val.\ (\%) & Train (\%) & Best ep.\ / run \\
+\midrule
+1 lr (Adam) & $10^{-6}$ & 35.3 & 41.5 & 45 / 50$^*$ \\
+ & $3\cdot10^{-6}$ & 35.4 & 41.3 & 15 / 25 \\
+ & $\mathbf{10^{-5}}$ & \textbf{36.6} & 56.6 & 15 / 25 \\
+ & $3\cdot10^{-5}$ & 35.4 & 63.6 & 8 / 18 \\
+ & $10^{-4}$ & 35.1 & 66.3 & 4 / 14 \\
+ & $3\cdot10^{-4}$ & 33.4 & 90.0 & 8 / 18 \\
+ & $10^{-3}$ & 30.5 & 91.2 & 12 / 22 \\
+\midrule
+2 Optimizer & \textbf{Adam, $10^{-5}$} & \textbf{36.6} & 56.6 & 15 / 25 \\
+ & AdamW, $10^{-5}$ & 36.4 & 48.6 & 9 / 19 \\
+ & RMSprop, $10^{-5}$ & 36.5 & 58.2 & 15 / 25 \\
+ & SGD, $10^{-3}$ & 36.1 & 44.7 & 19 / 29 \\
+ & SGD, $10^{-2}$ & 35.9 & 50.5 & 4 / 14 \\
+ & SGD+mom.\ 0.9, $10^{-3}$ & 35.8 & 47.0 & 3 / 13 \\
+ & SGD+mom.\ 0.9, $10^{-2}$ & 30.1 & 33.7 & 1 / 11 \\
+\midrule
+3 Depth $\times$ width & 1$\times$128 & 35.3 & 49.0 & 14 / 24 \\
+ & 2$\times$128 & 35.4 & 45.6 & 19 / 29 \\
+ & \textbf{3$\times$128}$^\dagger$ & \textbf{36.8} & 44.1 & 23 / 33 \\
+ & 1$\times$256 & 36.6 & 56.6 & 15 / 25 \\
+ & 2$\times$256 & 37.2 & 47.9 & 14 / 24 \\
+ & 3$\times$256 & 36.9 & 49.9 & 22 / 32 \\
+ & 1$\times$512 & 36.6 & 50.8 & 7 / 17 \\
+ & 2$\times$512 & 37.3 & 48.5 & 9 / 19 \\
+ & 3$\times$512 & 36.4 & 50.2 & 14 / 24 \\
+\midrule
+4 Activation & \textbf{ReLU} & \textbf{36.8} & 44.1 & 23 / 33 \\
+ & Tanh & 34.8 & 43.2 & 18 / 28 \\
+ & GELU & 35.1 & 44.0 & 21 / 31 \\
+\midrule
+5 Dropout & \textbf{0}$^\dagger$ & \textbf{36.8} & 44.1 & 23 / 33 \\
+ & 0.2 & 36.9 & 47.1 & 47 / 50$^*$ \\
+ & 0.5 & 34.6 & 36.6 & 50 / 50$^*$ \\
+\midrule
+6 Schedule & \textbf{none}$^\dagger$ & \textbf{36.8} & 44.1 & 23 / 33 \\
+ & cosine ($T_{\max}=50$) & 37.0 & 44.0 & 33 / 43 \\
+ & step ($\times0.5$/10 ep.) & 35.0 & 38.1 & 18 / 28 \\
+\midrule
+7 Patience & 5 & 36.8 & 44.1 & 23 / 28 \\
+ & \textbf{10} & \textbf{36.8} & 44.1 & 23 / 33 \\
+ & 20 & 36.8 & 44.1 & 23 / 43 \\
+\bottomrule
+\end{tabular}
+\caption{Every run of the Q2.2 greedy search (seed 0). Training accuracy is in eval mode at the best epoch. Bold: value passed on to the next stage. $^\dagger$Selected by the tie rule (within 0.5 points of the best, keep the simpler option). $^*$Reached the 50-epoch limit.}
+\label{tab:q22-all}
+\end{table}
+
+\end{document}
