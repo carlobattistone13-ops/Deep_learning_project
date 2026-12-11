@@ -4,4 +4,3 @@ matplotlib
 tqdm
 pyarrow
 pillow
-jupyter

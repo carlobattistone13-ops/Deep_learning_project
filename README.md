@@ -1,52 +1,53 @@
 # Deep Learning 2026-27 course project (IST), Group 29
 
-From image classification to image captioning on COCO-Dominant10-64 (64×64 RGB images, 10 classes, 5 captions each).
+**From image classification to image captioning** on COCO-Dominant10-64 (64×64 RGB images, 10 classes, 5 captions per
+image).
 
-**Status:** Part 2, Q2.1 (linear baseline) and Q2.2 (MLP) are done; Q2.3–Q2.5 and Part 3 are in progress.
+This repository contains all the code needed to reproduce every table and figure of our report, as Python scripts.
+Each part has its own folder and its own README, which explains what each script does, in which order to run the
+scripts, how long they take, and which files they produce.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `deep-learning.ipynb` | Part 2 code: Q2.1 linear classifier and Q2.2 MLP (search, final runs, figures). |
-| `load_data.py`, `data.py`, `train.py`, `metrics.py` | Course skeleton code, **unchanged**. The notebook also rewrites these files with `%%writefile`, so it runs on its own. |
-| `requirements.txt` | Python packages. |
-| `report/report.tex` | Report (course LaTeX template). |
-| `report/figures/` | Figures used in the report, as produced by the notebook. |
+| `load_data.py`, `data.py`, `train.py`, `metrics.py` | Course skeleton code, **unchanged** |
+| `requirements.txt` | Python packages |
+| `part2/` | Part 2, image classification with MLPs and CNNs (Q2.1–Q2.5): scripts and [README](part2/README.md) |
+| `part3/` | Part 3, image captioning with an RNN decoder (Q3.1–Q3.4): scripts and README |
+| `part4/` | Part 4 (bonus), Transformer captioner and pretrained models (Q4.1–Q4.2): scripts and README |
+| `report/` | Report (LaTeX source and figures) |
 
-Not in the repository (see `.gitignore`): the dataset (`data/`), trained models (`checkpoints/`), and the
-`figures/` and `results/` folders that the notebook regenerates.
+Not in the repository and not in the submission: the dataset (`data/`, downloaded automatically on the first run),
+trained models (`checkpoints/`), and the folders that the scripts regenerate (`results/`, `figures/`,
+`part4_outputs/`).
 
-## How to run
+## Setup
 
 Requires Python 3.10 or newer.
 
 ```bash
 pip install -r requirements.txt
-jupyter notebook deep-learning.ipynb       # then Kernel > Restart & Run All
-# or, without opening Jupyter:
-jupyter nbconvert --to notebook --execute --inplace deep-learning.ipynb
 ```
 
-- The first run downloads the dataset (~80 MB) from Hugging Face into `data/`, so it needs an internet connection.
-- Everything runs on the **CPU** (`USE_GPU = False` in Q2.1, Step 2a), as in the runs reported in the report.
-  The whole notebook takes about 35 minutes on a laptop CPU.
-- Seeds 0, 1 and 2 are used everywhere; with the same seed and hardware, the results are identical.
+The first run downloads the dataset (~80 MB) from Hugging Face into `data/`, so it needs an internet connection.
+All scripts find the skeleton code in the repository root, and can be run from the repository root
+(e.g. `python part2/q21_data.py`) or from their own folder.
 
-### What each part of the notebook produces
-
-| Section | Output | Report |
-|---|---|---|
-| Q2.1, Step 1 | split sizes, class counts, normalization statistics | Q2.1, Data |
-| Q2.1, Step 3 | learning-rate table, `figures/q21_linear_curves.png`, test and per-class accuracy | Q2.1 learning-rate table and figure |
-| Q2.2, Step 3 | greedy search (stages 1–8), `results/q22_search.json` | Q2.2 search tables and appendix table |
-| Q2.2, Step 4 | `figures/q22_mlp_curves.png`, linear vs. MLP comparison, `results/q22_final.json` | Q2.2 figure and comparison table |
+| Part | Hardware used for the reported numbers |
+|---|---|
+| Part 2 | laptop CPU |
+| Part 3 | see `part3/README.md` |
+| Part 4 | GPU (see `part4/README.md`) |
 
 ## Rules followed
 
-Only `torch`, `torchvision.transforms`, `matplotlib`, `tqdm` and the skeleton code are used (no numpy,
-scikit-learn, or pretrained models). Every selection decision is made on the validation set; the test set is
-used only for the final numbers.
+* Parts 2 and 3 use only `torch`, `matplotlib`, `tqdm` and the skeleton code: no numpy, scikit-learn,
+  `torchvision.models`, Hugging Face `transformers`, pretrained weights or pretrained tokenizers.
+* Part 4 additionally uses the ImageNet-pretrained ResNet-18 of `torchvision.models` (Q4.2), as allowed by the
+  assignment. The Transformer decoder blocks are written by hand; only `nn.MultiheadAttention` is used.
+* Every model selection decision is made on the validation set; the test set is used only for the final numbers.
+* Results are reported as mean ± standard deviation over seeds 0, 1 and 2.
 
 ## Compiling the report
 
@@ -55,5 +56,3 @@ Open `report/report.tex` on Overleaf or compile it locally from inside `report/`
 ```bash
 cd report && pdflatex report.tex && pdflatex report.tex
 ```
-
-The template also expects a `references.bib` file next to `report.tex`.
