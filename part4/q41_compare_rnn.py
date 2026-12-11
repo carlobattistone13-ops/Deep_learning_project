@@ -55,7 +55,7 @@ def main():
         sys.path.insert(0, str(RNN_ROOT))
 
         # Part 3 code, unchanged
-        from common.models import CNN
+        from common.models import make_cnn, Encoder              # the Q2.5 CNN as encoder, as in q3_2_rnn_captioner/run.py
         from part3_captioning.captioning import tokenizer as rnn_tok
         from part3_captioning.captioning.models import Captioner
         from part3_captioning.captioning.losses import caption_loss, average_loss
@@ -77,11 +77,11 @@ def main():
             path = RNN_CKPT_DIR / f"q4_rnn_seed{seed}.pt"
             if path.exists():
                 ckpt = torch.load(path, map_location=device)
-                model = Captioner(CNN(feature_dim=256), vocab_size=len(rnn_w2i))
+                model = Captioner(Encoder(make_cnn()), vocab_size=len(rnn_w2i))
                 model.load_state_dict(ckpt["model"])
                 return model.to(device), ckpt
             set_seed(seed)
-            model = Captioner(CNN(feature_dim=256), vocab_size=len(rnn_w2i))
+            model = Captioner(Encoder(make_cnn()), vocab_size=len(rnn_w2i))
             optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
             val_losses = []
 

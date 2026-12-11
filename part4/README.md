@@ -84,9 +84,9 @@ finishes and is loaded instead of repeated, so an interrupted script continues w
 **`q41_final.py` overwrites `part4_results.json` and the Q4.1 figures.**
 
 **RNN models for step 4.** `q41_compare_rnn.py` loads `checkpoints/q4_rnn_seed{0,1,2}.pt` if they exist, and otherwise trains
-the RNN with the settings of Q3.2 and saves them there. This RNN uses the first CNN encoder of Part 3 (`CNN` in
-`part3/common/models.py`, 126K parameters; 3,127,505 parameters in total), with which the Part 4 numbers were obtained; the
-final Part 3 captioner uses the Q2.5 CNN instead (2,926,129 parameters).
+the RNN with the settings of Q3.2 and saves them there. This RNN is the Q3.2 captioner: the Q2.5 CNN as encoder
+(`Encoder(make_cnn())` from `part3/common/models.py`, as in `q3_2_rnn_captioner/run.py`; 2,926,129 parameters in total).
+Checkpoints of the older Part 3 encoder (`CNN` in `common/models.py`, 3,127,505 parameters) do not load into it.
 
 **Part 3 code for step 4.** `q41_compare_rnn.py` imports the Part 3 code unchanged, as the packages `common` (with
 `common/models.py`, the CNN encoder) and `part3_captioning` (with `captioning/`, `q3_1_text_preprocessing/`,
