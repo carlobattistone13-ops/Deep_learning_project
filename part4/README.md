@@ -84,12 +84,9 @@ finishes and is loaded instead of repeated, so an interrupted script continues w
 **`q41_final.py` overwrites `part4_results.json` and the Q4.1 figures.**
 
 **RNN models for step 4.** `q41_compare_rnn.py` loads `checkpoints/q4_rnn_seed{0,1,2}.pt` if they exist, and otherwise trains
-the RNN with the settings of Q3.2. For the report we used the models trained in Part 3 (`q3_2_rnn_seed{0,1,2}.pt`, saved by
-Part 3's `q3_2_rnn_captioner/run.py`), converted to this format (one extra field, the device) with, from the repository root:
-
-```bash
-python -c "import torch; [torch.save({**torch.load(f'part3/checkpoints/q3_2_rnn_seed{s}.pt', map_location='cpu'), 'device': 'Part 3 run'}, f'checkpoints/q4_rnn_seed{s}.pt') for s in range(3)]"
-```
+the RNN with the settings of Q3.2 and saves them there. This RNN uses the first CNN encoder of Part 3 (`CNN` in
+`part3/common/models.py`, 126K parameters; 3,127,505 parameters in total), with which the Part 4 numbers were obtained; the
+final Part 3 captioner uses the Q2.5 CNN instead (2,926,129 parameters).
 
 **Part 3 code for step 4.** `q41_compare_rnn.py` imports the Part 3 code unchanged, as the packages `common` (with
 `common/models.py`, the CNN encoder) and `part3_captioning` (with `captioning/`, `q3_1_text_preprocessing/`,
